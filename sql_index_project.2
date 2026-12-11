@@ -1,0 +1,86 @@
+-- ==========================================
+-- PROJECT: SQL Index Performance Analysis
+-- DATABASE: PostgreSQL
+-- DATASET: 1 Million Employee Records
+-- ==========================================
+
+-- 1. Create Employee Table
+
+CREATE TABLE employees (
+    id BIGINT PRIMARY KEY,
+    employee_name VARCHAR(100),
+    department VARCHAR(50),
+    salary INTEGER,
+    city VARCHAR(50),
+    joining_date DATE
+);
+
+-- 2. Insert 1 Million Records
+
+INSERT INTO employees (
+    id,
+    employee_name,
+    department,
+    salary,
+    city,
+    joining_date
+)
+SELECT
+    n,
+    'Employee_' || n,
+    CASE
+        WHEN n % 4 = 0 THEN 'IT'
+        WHEN n % 4 = 1 THEN 'HR'
+        WHEN n % 4 = 2 THEN 'Finance'
+        ELSE 'Sales'
+    END,
+    20000 + (n % 50000),
+    CASE
+        WHEN n % 3 = 0 THEN 'Chennai'
+        WHEN n % 3 = 1 THEN 'Salem'
+        ELSE 'Coimbatore'
+    END,
+    DATE '2020-01-01' + (n % 2000)::INTEGER
+FROM generate_series(1, 1000000) AS n;
+
+-- 3. Verify Total Records
+
+SELECT COUNT(*) FROM employees;
+
+-- 4. Query Before Index
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT *
+FROM employees
+WHERE salary = 45000;
+
+-- 5. Create B-Tree Index
+
+CREATE INDEX idx_employees_salary
+ON employees USING BTREE (salary);
+
+-- 6. Update Statistics
+
+ANALYZE employees;
+
+-- 7. Query After Index
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT *
+FROM employees
+WHERE salary = 45000;
+
+-- 8. Verify Index Creation
+
+SELECT
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE tablename = 'employees';
+
+-- 9. Department Query Analysis
+
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT *
+FROM employees
+WHERE department = 'IT';
